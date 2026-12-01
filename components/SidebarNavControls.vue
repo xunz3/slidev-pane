@@ -121,8 +121,7 @@ function formatSlideNo(no: number) {
             <div v-if="hasViewerCssFilter" w-2 h-2 bg-primary rounded-full absolute top-0.5 right-0.5 />
           </IconButton>
           <div v-if="menuOpen" id="pane-options" class="pane-nav__popover">
-            <p class="pane-nav__menu-label">Presentation tools</p>
-            <div class="pane-nav__menu-icons" aria-label="Presenter tools">
+            <div class="pane-nav__menu-icons" role="group" aria-label="Presenter tools">
               <IconButton title="Show slide overview" @click="toggleOverview()">
                 <div class="i-carbon:apps" />
               </IconButton>
@@ -278,12 +277,6 @@ function formatSlideNo(no: number) {
   background: var(--pane-raised);
   color: var(--pane-ink);
   box-shadow: var(--pane-popup-shadow);
-}
-.pane-nav__menu-label {
-  margin: 5px 8px 8px;
-  color: var(--pane-muted);
-  font-size: 11px;
-  font-weight: 600;
 }
 .pane-nav__menu-icons {
   display: grid;

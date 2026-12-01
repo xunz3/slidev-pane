@@ -144,13 +144,12 @@ watch([currentOverviewPage, showOverview], async () => {
     >
       <header class="pane-overview__head" @click.stop>
         <div class="pane-overview__heading">
-          <div>
-            <h2 id="pane-overview-title">Slide overview</h2>
-            <p>{{ slides.length }} slides</p>
-          </div>
+          <h2 id="pane-overview-title">Slide overview</h2>
+          <span class="pane-overview__count">{{ slides.length }}</span>
         </div>
 
         <nav class="pane-overview__tools" aria-label="Overview tools">
+          <output v-if="keyboardBuffer" class="pane-overview__buffer" aria-label="Go to slide">{{ keyboardBuffer }}</output>
           <IconButton title="Close overview" @click="close">
             <div class="i-carbon:close" />
           </IconButton>
@@ -206,21 +205,6 @@ watch([currentOverviewPage, showOverview], async () => {
           </div>
         </button>
       </div>
-      <footer class="pane-overview__footer">
-        <span>
-          <kbd class="pane-key">←</kbd>
-          <kbd class="pane-key">→</kbd>
-          to navigate
-        </span>
-        <span>
-          <kbd class="pane-key">↵</kbd>
-          to open
-        </span>
-        <span>
-          Or type a slide number
-          <span v-if="keyboardBuffer" class="pane-overview__buffer">{{ keyboardBuffer }}</span>
-        </span>
-      </footer>
     </div>
   </Transition>
 </template>
@@ -243,7 +227,7 @@ watch([currentOverviewPage, showOverview], async () => {
 .pane-overview__head {
   z-index: 3;
   display: flex;
-  min-height: 76px;
+  min-height: 56px;
   flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
@@ -255,14 +239,15 @@ watch([currentOverviewPage, showOverview], async () => {
 .pane-overview__heading {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  font-family: var(--pane-font);
 }
 .pane-overview__heading h2 {
-  margin: 0 0 5px;
-  font: 500 18px var(--pane-display);
+  margin: 0;
+  font: 600 16px var(--pane-font);
   letter-spacing: -0.5px;
 }
-.pane-overview__heading p {
+.pane-overview__count {
   margin: 0;
   color: var(--pane-muted);
   font-size: 11px;
@@ -329,7 +314,6 @@ watch([currentOverviewPage, showOverview], async () => {
 }
 .pane-overview__item.is-active {
   background: var(--pane-accent-soft);
-  color: var(--pane-accent);
 }
 .pane-overview__item.is-active .pane-overview__frame {
   border-color: var(--pane-accent);
@@ -382,24 +366,6 @@ watch([currentOverviewPage, showOverview], async () => {
 .pane-overview__item.is-match:not(.is-active) {
   border-color: var(--pane-accent-line);
 }
-.pane-overview__footer {
-  display: flex;
-  min-height: 52px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--pane-line);
-  background: var(--pane-surface);
-  color: var(--pane-muted);
-  font-size: 10px;
-}
-.pane-overview__footer > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
 .pane-overview__buffer {
   padding: 3px 6px;
   border-radius: 4px;
@@ -420,7 +386,7 @@ watch([currentOverviewPage, showOverview], async () => {
 }
 @media (max-width: 640px) {
   .pane-overview__head {
-    min-height: 80px;
+    min-height: 52px;
     padding: 0 20px;
   }
   .pane-overview__heading h2 {
@@ -428,13 +394,6 @@ watch([currentOverviewPage, showOverview], async () => {
   }
   .pane-overview__grid {
     padding: 20px 16px;
-  }
-  .pane-overview__footer {
-    gap: 14px;
-    font-size: 9px;
-  }
-  .pane-overview__footer > span:last-child {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

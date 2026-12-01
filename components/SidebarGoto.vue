@@ -114,12 +114,6 @@ watch(showGotoDialog, async (show) => {
       tabindex="-1"
     >
       <div class="pane-goto__field">
-        <div class="pane-goto__heading">
-          <label for="slidev-goto-input">Find a slide</label>
-          <button type="button" title="Close search (Esc)" aria-label="Close search" @click="close">
-            <span class="i-carbon:close" aria-hidden="true" />
-          </button>
-        </div>
         <div class="pane-goto__input-line">
           <span class="i-carbon:search" aria-hidden="true" />
           <input
@@ -130,7 +124,8 @@ watch(showGotoDialog, async (show) => {
             :aria-invalid="Boolean(!valid && text)"
             autocomplete="off"
             spellcheck="false"
-            placeholder="Search by title or slide number…"
+            aria-label="Find a slide"
+            placeholder="Title or slide number…"
             role="combobox"
             aria-autocomplete="list"
             :aria-controls="result.length ? 'pane-search-results' : undefined"
@@ -142,9 +137,12 @@ watch(showGotoDialog, async (show) => {
             @keydown.up="focusUp"
             @input="updateText"
           />
+          <button class="pane-goto__close" type="button" title="Close search (Esc)" aria-label="Close search" @click="close">
+            <span class="i-carbon:close" aria-hidden="true" />
+          </button>
         </div>
       </div>
-      <div class="pane-goto__result-label" aria-live="polite">
+      <div class="sr-only" aria-live="polite">
         {{ hasQuery ? `${result.length} matching slides` : 'All slides' }}
       </div>
       <div v-if="result.length > 0" ref="list" class="pane-goto__results">
@@ -175,24 +173,7 @@ watch(showGotoDialog, async (show) => {
       </div>
       <p v-else-if="text" class="pane-goto__empty">
         No slides found for “{{ text }}”.
-        <br />
-        <span>Try a slide number or a different title.</span>
       </p>
-      <footer class="pane-goto__footer">
-        <span>
-          <kbd class="pane-key">↑</kbd>
-          <kbd class="pane-key">↓</kbd>
-          to navigate
-        </span>
-        <span>
-          <kbd class="pane-key">↵</kbd>
-          to open
-        </span>
-        <span>
-          <kbd class="pane-key">esc</kbd>
-          to close
-        </span>
-      </footer>
     </div>
   </div>
 </template>
@@ -210,7 +191,8 @@ watch(showGotoDialog, async (show) => {
   backdrop-filter: blur(7px);
 }
 .pane-goto {
-  width: min(560px, 100%);
+  font-family: var(--pane-font);
+  width: min(520px, 100%);
   max-height: 100%;
   overflow: hidden;
   border: 1px solid var(--pane-line);
@@ -221,19 +203,10 @@ watch(showGotoDialog, async (show) => {
   animation: pane-search-in 180ms ease-out;
 }
 .pane-goto__field {
-  padding: 18px 20px 16px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--pane-line);
 }
-.pane-goto__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.pane-goto__heading label {
-  font: 600 15px var(--pane-display);
-  letter-spacing: -0.2px;
-}
-.pane-goto__heading button {
+.pane-goto__close {
   display: grid;
   width: 26px;
   height: 26px;
@@ -244,23 +217,19 @@ watch(showGotoDialog, async (show) => {
   color: var(--pane-muted);
   cursor: pointer;
 }
-.pane-goto__heading button:hover {
+.pane-goto__close:hover {
   background: var(--pane-hover);
 }
 .pane-goto__input-line {
   display: flex;
-  height: 44px;
+  height: 48px;
   align-items: center;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid var(--pane-line-strong);
-  border-radius: 8px;
-  background: var(--pane-bg);
   color: var(--pane-faint);
 }
 .pane-goto__input-line:focus-within {
-  border-color: var(--pane-accent);
-  box-shadow: 0 0 0 3px var(--pane-accent-soft);
+  color: var(--pane-accent);
 }
 .pane-goto__input-line > span {
   flex-shrink: 0;
@@ -279,15 +248,10 @@ watch(showGotoDialog, async (show) => {
   color: var(--pane-faint);
   opacity: 1;
 }
-.pane-goto__result-label {
-  padding: 0 22px 8px;
-  color: var(--pane-faint);
-  font-size: 10px;
-}
 .pane-goto__results {
   overflow: auto;
   max-height: min(350px, 42dvh);
-  padding: 0 8px 8px;
+  padding: 6px;
   scrollbar-color: var(--pane-line-strong) transparent;
   scrollbar-width: thin;
 }
@@ -309,7 +273,7 @@ watch(showGotoDialog, async (show) => {
 .pane-goto__results button {
   display: flex;
   width: 100%;
-  min-height: 46px;
+  min-height: 40px;
   align-items: center;
   gap: 12px;
   padding: 8px 13px;
@@ -326,17 +290,12 @@ watch(showGotoDialog, async (show) => {
 .pane-goto__results button > span:first-child {
   display: grid;
   width: 28px;
-  height: 25px;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid var(--pane-line);
-  border-radius: 5px;
-  background: var(--pane-surface);
   color: var(--pane-muted);
   font: 10px var(--pane-mono);
 }
 .pane-goto__results li.is-selected button > span:first-child {
-  border-color: var(--pane-accent-line);
   color: var(--pane-accent);
 }
 .pane-goto__result-title {
@@ -371,28 +330,6 @@ watch(showGotoDialog, async (show) => {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.pane-goto__empty > span {
-  color: var(--pane-faint);
-  font-size: 12px;
-}
-.pane-goto__footer {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--pane-line);
-  background: var(--pane-bg);
-  color: var(--pane-muted);
-  font-size: 10px;
-}
-.pane-goto__footer > span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.pane-goto__footer > span:last-child {
-  margin-left: auto;
-}
 @keyframes pane-search-in {
   from {
     opacity: 0;
@@ -406,11 +343,6 @@ watch(showGotoDialog, async (show) => {
 @media (max-width: 640px) {
   .pane-goto-backdrop {
     padding: 60px 12px 12px;
-  }
-  .pane-goto__footer {
-    gap: 10px;
-    padding: 12px;
-    font-size: 9px;
   }
 }
 @media (max-height: 550px) {
