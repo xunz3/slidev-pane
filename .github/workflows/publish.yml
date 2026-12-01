@@ -13,6 +13,9 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+      integrity: ${{ steps.package.outputs.integrity }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -21,20 +24,25 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
       - run: pnpm install --frozen-lockfile
       - name: Build demo with the locked Slidev version
         run: pnpm build:demo
+      - name: Pack release artifact
+        id: package
+        run: |
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/package" |
+            jq -r '.[0] | "version=\(.version)\nintegrity=\(.integrity)"' >> "$GITHUB_OUTPUT"
       - name: Build a fresh deck with the packed addon and latest Slidev
         run: |
-          mkdir "$RUNNER_TEMP/package" "$RUNNER_TEMP/deck"
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+          mkdir "$RUNNER_TEMP/deck"
           sed "s|'@/\.'|'slidev-pane'|" slides.md > "$RUNNER_TEMP/deck/slides.md"
           cd "$RUNNER_TEMP/deck"
           npm init --yes
           npm install --no-audit --no-fund @slidev/cli@latest "$RUNNER_TEMP"/package/*.tgz
           npm exec -- slidev build slides.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch'
         with:
           name: npm-package
@@ -55,21 +63,42 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: npm-package
       - name: Publish checked tarball with npm trusted publishing
-        run: npm publish ./*.tgz --access public --provenance --ignore-scripts
-      - name: Verify registry integrity and latest tag
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          INTEGRITY: ${{ needs.check.outputs.integrity }}
         run: |
-          archive=(./*.tgz)
-          version=$(tar -xzOf "${archive[0]}" package/package.json | jq -r .version)
-          integrity="sha512-$(openssl dgst -sha512 -binary "${archive[0]}" | openssl base64 -A)"
-          for attempt in {1..12}; do
-            if [[ "$(npm view "slidev-pane@$version" dist.integrity)" == "$integrity" && "$(npm view slidev-pane dist-tags.latest)" == "$version" ]]; then
-              echo "Verified slidev-pane@$version on npm"
+          metadata=$(curl --fail --silent --show-error --retry 3 https://registry.npmjs.org/slidev-pane)
+          existing=$(jq -r --arg v "$VERSION" '.versions[$v].dist.integrity // empty' <<< "$metadata")
+          if [[ -z "$existing" ]]; then
+            npm publish ./*.tgz --access public --provenance --ignore-scripts
+          elif [[ "$existing" == "$INTEGRITY" ]]; then
+            echo "The checked artifact is already published."
+          else
+            echo "::error::Version $VERSION already exists with different content."
+            exit 1
+          fi
+
+  verify:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify registry integrity and latest tag
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          INTEGRITY: ${{ needs.check.outputs.integrity }}
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent --show-error --max-time 10 "https://registry.npmjs.org/slidev-pane?run=$GITHUB_RUN_ID-$attempt" -o package.json &&
+              jq -e --arg v "$VERSION" --arg hash "$INTEGRITY" '.["dist-tags"].latest == $v and .versions[$v].dist.integrity == $hash' package.json > /dev/null; then
+              echo "Verified slidev-pane@$VERSION on npm"
               exit 0
             fi
-            sleep 5
+            sleep 15
           done
+          echo "::error::The checked tarball is not yet visible as latest. Re-run this verification job."
           exit 1
