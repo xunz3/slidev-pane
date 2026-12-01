@@ -72,6 +72,12 @@ pnpm install
 pnpm dev:demo
 ```
 
+## Publishing
+
+Update the version in `package.json` on `master`, then open **Actions → Check and publish to npm → Run workflow** and select `master`. The workflow builds the demo and a fresh deck using the packed addon with the latest Slidev, then publishes that same tarball and verifies its integrity and the `latest` tag. Pushes and pull requests run the build checks.
+
+The package’s npm trusted publisher is GitHub Actions, repository `xunz3/slidev-pane`, workflow `publish.yml`, with no environment name.
+
 ## License
 
 [MIT](LICENSE)

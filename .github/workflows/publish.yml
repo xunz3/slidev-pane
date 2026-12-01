@@ -1,0 +1,75 @@
+name: Check and publish to npm
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - name: Build demo with the locked Slidev version
+        run: pnpm build:demo
+      - name: Build a fresh deck with the packed addon and latest Slidev
+        run: |
+          mkdir "$RUNNER_TEMP/package" "$RUNNER_TEMP/deck"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/package"
+          sed "s|'@/\.'|'slidev-pane'|" slides.md > "$RUNNER_TEMP/deck/slides.md"
+          cd "$RUNNER_TEMP/deck"
+          npm init --yes
+          npm install --no-audit --no-fund @slidev/cli@latest "$RUNNER_TEMP"/package/*.tgz
+          npm exec -- slidev build slides.md
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+      - name: Publish checked tarball with npm trusted publishing
+        run: npm publish ./*.tgz --access public --provenance --ignore-scripts
+      - name: Verify registry integrity and latest tag
+        run: |
+          archive=(./*.tgz)
+          version=$(tar -xzOf "${archive[0]}" package/package.json | jq -r .version)
+          integrity="sha512-$(openssl dgst -sha512 -binary "${archive[0]}" | openssl base64 -A)"
+          for attempt in {1..12}; do
+            if [[ "$(npm view "slidev-pane@$version" dist.integrity)" == "$integrity" && "$(npm view slidev-pane dist-tags.latest)" == "$version" ]]; then
+              echo "Verified slidev-pane@$version on npm"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
