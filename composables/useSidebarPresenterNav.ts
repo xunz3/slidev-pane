@@ -139,7 +139,7 @@ export function useSidebarPresenterNav() {
   }
 
   function enterSidebarPresenter() {
-    pushSidebarRoute(getCurrentSlideNo())
+    pushRoute(getSidebarPresenterPath(getCurrentSlideNo()), getCurrentQuery())
   }
 
   function enterClassicPresenter() {

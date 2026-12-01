@@ -19,8 +19,8 @@ import SlideWrapper from '@slidev/client/internals/SlideWrapper.vue'
 import { onContextMenu } from '@slidev/client/logic/contextMenu.ts'
 import { isColorSchemaConfigured, isDark, toggleDark } from '@slidev/client/logic/dark.ts'
 import { registerShortcuts } from '@slidev/client/logic/shortcuts.ts'
-import { showGotoDialog, showOverview, toggleOverview } from '@slidev/client/state/index.ts'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { showEditor, showGotoDialog, showOverview, toggleOverview } from '@slidev/client/state/index.ts'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SidebarGoto from '../components/SidebarGoto.vue'
 import SidebarNavControls from '../components/SidebarNavControls.vue'
 import SidebarQuickOverview from '../components/SidebarQuickOverview.vue'
@@ -38,6 +38,10 @@ import {
   SIDEBAR_PRESENTER_ZOOM_STEP,
   useSidebarPresenterZoom,
 } from '../composables/useSidebarPresenterZoom'
+
+const SideEditor = __DEV__ && __SLIDEV_FEATURE_EDITOR__
+  ? defineAsyncComponent(() => import('@slidev/client/internals/SideEditor.vue'))
+  : undefined
 
 registerShortcuts()
 
@@ -95,6 +99,9 @@ const thumbViewportPaddingBottom = 20
 const thumbScrollTop = ref(0)
 const thumbViewportHeight = ref(0)
 const isCompactLayout = ref(false)
+const compactRailOpen = ref(false)
+const railToggle = ref<HTMLButtonElement>()
+const railHidden = computed(() => isCompactLayout.value && !compactRailOpen.value)
 const notesEditing = ref(false)
 const notesCollapsed = ref(false)
 const collapsedSectionIds = ref<Set<string>>(new Set())
@@ -270,6 +277,8 @@ const thumbnailLayout = computed(() => {
 })
 
 const visibleThumbnailItems = computed(() => {
+  if (railHidden.value)
+    return []
   if (isCompactLayout.value)
     return thumbnailLayout.value.items
 
@@ -527,6 +536,23 @@ function updateCompactLayout() {
   nextTick(() => ensureCurrentThumbVisible(currentSlideNo.value))
 }
 
+async function toggleCompactRail() {
+  compactRailOpen.value = !compactRailOpen.value
+  if (compactRailOpen.value) {
+    await nextTick()
+    ensureCurrentThumbVisible(currentSlideNo.value)
+  }
+}
+
+async function selectThumbnail(no: number) {
+  if (no !== currentSlideNo.value)
+    await goSidebar(no)
+  if (isCompactLayout.value) {
+    compactRailOpen.value = false
+    railToggle.value?.focus({ preventScroll: true })
+  }
+}
+
 function measureThumbViewport() {
   thumbViewportHeight.value = thumbViewport.value?.clientHeight || 0
 }
@@ -622,7 +648,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="sidebar-presenter pane-ui"
-    :class="{ 'is-dark': isDark, 'is-resizing': resizeSession }"
+    :class="{ 'is-dark': isDark, 'is-resizing': resizeSession, 'is-rail-hidden': railHidden }"
     :style="presenterStyle"
     :inert="showGotoDialog || showOverview"
   >
@@ -655,7 +681,21 @@ onBeforeUnmount(() => {
 
     <aside class="sidebar-presenter__rail" aria-label="Slide navigator">
       <header class="sidebar-presenter__rail-head">
-        <div class="sidebar-presenter__rail-label">
+        <button
+          v-if="isCompactLayout"
+          ref="railToggle"
+          type="button"
+          class="sidebar-presenter__rail-toggle"
+          :aria-expanded="compactRailOpen"
+          aria-controls="pane-thumbnails"
+          :aria-label="`Slides: ${currentSlideNo} of ${total}. ${getSlideTitle(currentSlideRoute)}`"
+          @click="toggleCompactRail"
+        >
+          <span :class="compactRailOpen ? 'i-carbon:chevron-up' : 'i-carbon:chevron-down'" aria-hidden="true" />
+          <strong>{{ formatSlideNo(currentSlideNo) }} / {{ formatSlideNo(total) }}</strong>
+          <span class="sidebar-presenter__current-title">{{ getSlideTitle(currentSlideRoute) }}</span>
+        </button>
+        <div v-else class="sidebar-presenter__rail-label">
           <h2>Slides</h2>
           <span>{{ total }}</span>
         </div>
@@ -669,7 +709,7 @@ onBeforeUnmount(() => {
           <span class="i-carbon:grid" aria-hidden="true" />
         </button>
       </header>
-      <div ref="thumbViewport" class="sidebar-presenter__thumbs" @scroll.passive="handleThumbScroll">
+      <div v-show="!railHidden" id="pane-thumbnails" ref="thumbViewport" class="sidebar-presenter__thumbs" @scroll.passive="handleThumbScroll">
         <div class="sidebar-presenter__thumbs-spacer" :style="thumbnailListStyle">
           <div
             v-for="item in visibleThumbnailItems"
@@ -708,7 +748,7 @@ onBeforeUnmount(() => {
               :data-slide-no="item.route.no"
               :aria-label="`Slide ${item.route.no}: ${getSlideTitle(item.route)}`"
               :aria-current="item.route.no === currentSlideNo ? 'page' : undefined"
-              @click="goSidebar(item.route.no)"
+              @click="selectThumbnail(item.route.no)"
             >
               <div class="sidebar-presenter__thumb-frame" :style="thumbFrameStyle" inert aria-hidden="true">
                 <!-- Fit the measured frame: padding and scrollbars can make it narrower than thumbWidth. -->
@@ -780,7 +820,10 @@ onBeforeUnmount(() => {
         />
       </section>
 
-      <section class="sidebar-presenter__notes" :class="{ 'is-collapsed': notesCollapsed }">
+      <section v-if="SideEditor && showEditor" class="sidebar-presenter__editor" aria-label="Slide editor">
+        <SideEditor />
+      </section>
+      <section v-else class="sidebar-presenter__notes" :class="{ 'is-collapsed': notesCollapsed }">
         <div
           v-if="!notesCollapsed"
           class="sidebar-presenter__notes-resizer"
@@ -1182,6 +1225,11 @@ onBeforeUnmount(() => {
   /* The canvas and notes clip their own content; allow the tools popover above the rail. */
   overflow: visible;
 }
+.sidebar-presenter__editor {
+  height: clamp(140px, 32dvh, 360px);
+  min-width: 0;
+  overflow: hidden;
+}
 .sidebar-presenter__canvas-wrap {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -1403,6 +1451,30 @@ textarea.sidebar-presenter__notes-display {
     padding: 0 16px;
   }
 
+  .sidebar-presenter.is-rail-hidden {
+    grid-template-rows: 52px 40px minmax(0, 1fr);
+  }
+  .sidebar-presenter__rail-toggle {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-self: stretch;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--pane-ink);
+    font-size: 12px;
+    text-align: left;
+  }
+  .sidebar-presenter__rail-toggle strong {
+    white-space: nowrap;
+  }
+  .sidebar-presenter__current-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .sidebar-presenter__rail-resizer,
   .sidebar-presenter__notes-resizer {
     display: none;
@@ -1463,6 +1535,9 @@ textarea.sidebar-presenter__notes-display {
   .sidebar-presenter {
     grid-template-rows: 48px 204px minmax(0, 1fr);
   }
+  .sidebar-presenter.is-rail-hidden {
+    grid-template-rows: 48px 40px minmax(0, 1fr);
+  }
   .sidebar-presenter__header {
     gap: 10px;
     padding: 0 12px;
@@ -1495,6 +1570,10 @@ textarea.sidebar-presenter__notes-display {
   .sidebar-presenter {
     grid-template-rows: 48px minmax(0, 1fr);
     grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .sidebar-presenter.is-rail-hidden {
+    grid-template-columns: 1fr;
+    grid-template-rows: 48px 40px minmax(0, 1fr);
   }
   .sidebar-presenter__rail {
     grid-row: 2;

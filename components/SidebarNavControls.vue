@@ -36,6 +36,11 @@ const menu = ref<HTMLDivElement>()
 const menuOpen = ref(false)
 onClickOutside(menu, () => menuOpen.value = false)
 
+function toggleSlideEditor() {
+  showEditor.value = !showEditor.value
+  menuOpen.value = false
+}
+
 function onMouseLeave() {
   if (root.value && activeElement.value && root.value.contains(activeElement.value))
     activeElement.value.blur()
@@ -137,8 +142,9 @@ function formatSlideNo(no: number) {
               </IconButton>
               <IconButton
                 v-if="__DEV__ && __SLIDEV_FEATURE_EDITOR__"
-                :title="showEditor ? 'Hide editor' : 'Show editor'"
-                @click="showEditor = !showEditor"
+                :title="showEditor ? 'Close slide editor' : 'Edit current slide'"
+                :aria-pressed="showEditor"
+                @click="toggleSlideEditor"
               >
                 <div class="i-carbon:text-annotation-toggle" />
               </IconButton>

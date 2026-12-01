@@ -14,6 +14,8 @@ An alternative presenter layout for [Slidev](https://sli.dev), with a thumbnail 
 
 ## Get started
 
+Requires Slidev `>=0.51.0-beta.4`. Newer Slidev releases are included automatically.
+
 Install the addon in your Slidev project:
 
 ```bash
@@ -47,7 +49,9 @@ Pane mode keeps Slidev's navigation shortcuts and adds controls for toggling the
 
 Search and overview support arrow-key navigation, `Enter` to open a slide, and `Esc` to close.
 
-Drag the divider beside the thumbnails or above the notes to resize a pane. Double-click a divider to restore its default size. Use the chevron beside **Notes** to collapse or expand them. **Edit** opens Slidev's note editor during development.
+Drag the divider beside the thumbnails or above the notes to resize a pane. Double-click a divider to restore its default size. Use the chevron beside **Notes** to collapse or expand them. **Edit** opens Slidev's note editor during development. Choose **More options → Edit current slide** to open Slidev’s Markdown editor below the canvas.
+
+On narrow screens, the slide number and title form a button. Select it to expand the thumbnails. Choosing a slide closes the strip.
 
 ## Group slides into sections
 
